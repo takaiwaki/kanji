@@ -175,6 +175,7 @@ textarea{width:100%;min-height:90px;font:14px/1.4 ui-monospace,monospace;border:
   <div class="top"><h2>せってい</h2><button class="go" id="setDone" style="font-size:18px;min-height:52px;padding:0 24px">とじる</button></div>
   <div class="sb"><h3>1かいの もんだいの かず（さいだい）</h3><p>ふくしゅう＋あたらしい もんだいの 合計の 上限です。</p><div class="seg" id="segMax"></div></div>
   <div class="sb"><h3>1にちに ふえる あたらしい かんじ</h3><p>よみ・かき それぞれに 1日に 出す 新しい漢字の数です。</p><div class="seg" id="segPer"></div></div>
+  <div class="sb"><h3>ふくしゅうの 間隔</h3><p>○が続いたときに 次に出るまでの日数です。変えたあとに答えた問題から 新しい間隔になります。</p><div class="seg" id="segIv"><button data-i="short">みじかめ（1・2・4・7・14・30・45日）</button><button data-i="normal">ふつう（1・3・7・14・30・60・120日）</button></div></div>
   <div class="sb"><h3>あたらしい かんじの じゅんばん</h3><p>ランダムにすると、出題する漢字の中から 毎日ちがう順番で 新しい漢字が出ます。</p><div class="seg" id="segRnd"><button data-r="0">きょうかしょの じゅん</button><button data-r="1">ランダム</button></div></div>
   <div class="sb"><h3>出題する かんじ</h3><p>うすい点線の漢字は まだ ならっていない（出題しない）漢字です。タップで切り替えます。</p>
     <div class="srch"><input id="kq" type="search" placeholder="さがす（例：山、やま、うみ）" autocomplete="off" enterkeyhint="search"><button class="btn" id="kqx">クリア</button></div>
@@ -223,11 +224,11 @@ const G2=[["引","ひ","つなを Xく"],["羽","はね","とりの X"],["雲","
 const GR=[["1ねんせい",G1,true],["2ねんせい",G2,false]];
 const K=G1.concat(G2),INFO={},DEF={};
 GR.forEach(([,g,d])=>g.forEach(a=>{INFO[a[0]]=a;DEF[a[0]]=d}));
-const IV=[1,3,7,14,30,60,120],KEY="mainichi-kanji-v1";
+const IVN=[1,3,7,14,30,60,120],IVS=[1,2,4,7,14,30,45],KEY="mainichi-kanji-v1";
 const MAXS=[10,20,30,50,100],PERS=[2,3,5,8,10];
 const $=id=>document.getElementById(id);
 const today=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5)};
-const base=()=>({rnd:false,per:3,max:20,ov:{},day:0,nr:0,nw:0,t:0});
+const base=()=>({iv:"short",rnd:false,per:3,max:20,ov:{},day:0,nr:0,nw:0,t:0});
 let S={c:{},set:base()};
 try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v&&v.c)S={c:v.c,set:{...base(),...v.set}}}catch(e){}
 const en=k=>k in S.set.ov?S.set.ov[k]:DEF[k];
@@ -235,7 +236,7 @@ let col=null;
 const docKey=id=>"c"+id.codePointAt(0)+id.slice(-1);
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function save(id){saveLocal();if(!col)return;try{
-  if(id){const c=S.c[id];col.doc(docKey(id)).set({id,lv:c.lv,due:c.due,t:c.t}).catch(()=>{})}
+  if(id){const c=S.c[id];col.doc(docKey(id)).set({id,lv:c.lv,due:c.due,ld:c.ld||0,t:c.t}).catch(()=>{})}
   else col.doc("settings").set(JSON.parse(JSON.stringify(S.set))).catch(()=>{})}catch(e){}}
 function touchSet(){S.set.t=Date.now();save()}
 function daily(){const t=today();if(S.set.day!==t){S.set.day=t;S.set.nr=0;S.set.nw=0;S.set.t=Date.now()}}
@@ -244,12 +245,17 @@ function daily(){const t=today();if(S.set.day!==t){S.set.day=t;S.set.nr=0;S.set.
 function shuffled(seed){let x=(seed*2654435761)>>>0||1;const rnd=()=>{x^=x<<13;x>>>=0;x^=x>>>17;x^=x<<5;x>>>=0;return x/4294967296};
   const a=K.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function build(){daily();const t=today(),due=[],nr=[],nw=[];
-  K.forEach(([k])=>{if(!en(k))return;for(const m of["r","w"]){const c=S.c[k+m];if(c&&c.due<=t)due.push({k,m,d:c.due})}});
+  // 同じ漢字の読み・書きを同じ日に続けて出さない：
+  // 書きが期限 or 今日答えた → 読みは翌日以降へ／読みを今日答えた → 書きは翌日以降へ
+  K.forEach(([k])=>{if(!en(k))return;const r=S.c[k+"r"],w=S.c[k+"w"];
+    const wDue=w&&w.due<=t,wToday=w&&w.ld===t,rToday=r&&r.ld===t;
+    if(wDue&&!rToday)due.push({k,m:"w",d:w.due});
+    if(r&&r.due<=t&&!wDue&&!wToday)due.push({k,m:"r",d:r.due})});
   due.sort((a,b)=>a.d-b.d);
   let qr=S.set.per-S.set.nr,qw=S.set.per-S.set.nw;
   const ord=S.set.rnd?shuffled(t):K;
   for(const [k] of ord){if(qr>0&&en(k)&&!S.c[k+"r"]){nr.push({k,m:"r",n:1});qr--}}
-  for(const [k] of ord){const r=S.c[k+"r"];if(qw>0&&en(k)&&r&&r.lv>=1&&!S.c[k+"w"]){nw.push({k,m:"w",n:1});qw--}}
+  for(const [k] of ord){const r=S.c[k+"r"];if(qw>0&&en(k)&&r&&r.lv>=1&&r.ld!==t&&r.due>t&&!S.c[k+"w"]){nw.push({k,m:"w",n:1});qw--}}
   return due.concat(nr,nw).slice(0,S.set.max)}
 
 const SECS=["home","quiz","done","lock","settings"];
@@ -283,8 +289,9 @@ function reveal(){const [k,r,s]=INFO[cur.k];$("rev").classList.add("hide");$("an
   $("answer").scrollIntoView({behavior:"smooth",block:"nearest"})}
 function grade(ok){const id=cur.k+cur.m,t=today();
   if(!cur.re){const c=S.c[id]||{lv:0,due:0};
+    const IV=S.set.iv==="normal"?IVN:IVS;
     if(ok){c.lv++;c.due=t+IV[Math.min(c.lv-1,IV.length-1)]}else{c.lv=0;c.due=t+1}
-    c.t=Date.now();S.c[id]=c;
+    c.t=Date.now();c.ld=t;S.c[id]=c;
     if(cur.n){daily();cur.m==="r"?S.set.nr++:S.set.nw++;touchSet()}
     save(id);if(ok)okN++;
     if(!ok)Q.splice(Math.min(pos+4,Q.length),0,{...cur,re:1,n:0})}
@@ -322,7 +329,9 @@ function seg(id,list,key,unit){$(id).innerHTML=list.map(v=>`<button data-v="${v}
   $(id).onclick=e=>{const b=e.target.closest("button");if(!b)return;S.set[key]=+b.dataset.v;touchSet();openSet(true)}}
 function openSet(keep){const y=scrollY;show("settings");if(keep)scrollTo(0,y);
   seg("segMax",MAXS,"max","もん");seg("segPer",PERS,"per","じ");
+  document.querySelectorAll("#segIv button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.i===S.set.iv));
   document.querySelectorAll("#segRnd button").forEach(b=>b.setAttribute("aria-pressed",(b.dataset.r==="1")===!!S.set.rnd));renderPick()}
+$("segIv").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.set.iv=b.dataset.i;touchSet();openSet(true)};
 $("segRnd").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.set.rnd=b.dataset.r==="1";touchSet();openSet(true)};
 // 検索：漢字そのもの・よみ・例文（ひらがな／カタカナどちらでも）
 const kana=t=>t.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
@@ -370,7 +379,7 @@ home();
   const remote={};
   snap.docs.forEach(s=>{const v=s.data();if(!v)return;
     if(v.per!==undefined){if((v.t||0)>(S.set.t||0))S.set={...base(),...v}}
-    else if(v.id){remote[v.id]=v.t||0;const l=S.c[v.id];if(!l||(v.t||0)>(l.t||0))S.c[v.id]={lv:v.lv,due:v.due,t:v.t}}});
+    else if(v.id){remote[v.id]=v.t||0;const l=S.c[v.id];if(!l||(v.t||0)>(l.t||0))S.c[v.id]={lv:v.lv,due:v.due,ld:v.ld||0,t:v.t}}});
   saveLocal();Object.keys(S.c).forEach(id=>{if((remote[id]||0)<(S.c[id].t||0))save(id)});
   if(!$("home").classList.contains("hide"))home()}catch(e){}})();
 }
