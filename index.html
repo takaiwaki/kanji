@@ -51,6 +51,8 @@ button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
 .wall .l1{background:light-dark(#eef5ff,#202d4d);color:var(--ink)}
 .wall .l2{background:light-dark(#bcd8ff,#2f4980);color:var(--ink);border-color:transparent}
 .wall .l3{background:light-dark(#4c86e0,#5a8ef0);color:#fff;border-color:transparent}
+.ver{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));font-size:13px;color:var(--sub);background:var(--bg);padding:2px 8px;border-radius:8px}
+#home{padding-bottom:56px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--sub);margin:12px 0 0}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px;border:1.5px solid var(--line)}
 </style>
@@ -63,6 +65,7 @@ button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
     <button class="go" id="start">はじめる</button>
   </div>
   <div id="walls"></div>
+  <div class="ver" id="ver"></div>
   <div class="legend"><span><i></i>まだ</span><span><i style="background:light-dark(#eef5ff,#202d4d)"></i>べんきょうちゅう</span><span><i style="background:light-dark(#bcd8ff,#2f4980);border-color:transparent"></i>よめる・かける</span><span><i style="background:light-dark(#4c86e0,#5a8ef0);border-color:transparent"></i>しっかり おぼえた</span><span id="sum"></span></div>
 </section>
 
@@ -104,7 +107,7 @@ button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
 @keyframes pop{0%{opacity:0;transform:scale(.6)}30%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.05)}}
 </style>
 <section id="quiz" class="wrap hide">
-  <div class="bar"><button class="x" id="quit">おわる</button><div class="prog"><i id="pg"></i></div><span id="pn"></span></div>
+  <div class="bar"><button class="x" id="quit">おわる</button><button class="x hide" id="undoG">↩ 1つ もどす</button><div class="prog"><i id="pg"></i></div><span id="pn"></span></div>
   <div class="q"><span class="tag" id="tag">よみ</span><button class="spk" id="say" aria-label="よみあげ"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button></div>
   <div class="sent k" id="sent"></div>
   <p class="ask" id="ask"></p>
@@ -128,7 +131,7 @@ button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
   <svg width="200" height="200" viewBox="0 0 220 220" aria-hidden="true"><g fill="none" stroke="var(--red)" stroke-width="7" stroke-linecap="round"><path d="M110 40c38 0 70 28 70 66s-30 68-72 68-68-30-68-64 24-58 56-62"/><circle cx="110" cy="112" r="30"/></g></svg>
   <h2>よく がんばったね！</h2>
   <p id="dmsg"></p>
-  <button class="go" id="back">もどる</button>
+  <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button class="x" id="undoD" style="background:var(--card);border:1.5px solid var(--line);padding:0 18px">↩ 1つ もどす</button><button class="go" id="back">もどる</button></div>
 </section>
 <div class="hm" id="hm"><svg width="200" height="200" viewBox="0 0 200 200"><circle cx="100" cy="100" r="70" fill="none" stroke="var(--red)" stroke-width="12"/></svg></div>
 
@@ -221,6 +224,7 @@ const G2=[["引","ひ","つなを Xく"],["羽","はね","とりの X"],["雲","
 ["売","う","やさいを Xる"],["買","か","パンを Xう"],["麦","むぎ","Xちゃ"],["半","はん","さんじX"],["番","ばん","いちX"],["父","ちち","わたしの X"],["風","かぜ","つよい X"],["分","わ","ケーキを Xける"],["聞","き","はなしを Xく"],["米","こめ","Xを とぐ"],
 ["歩","ある","みちを Xく"],["母","はは","わたしの X"],["方","ほう","あっちの X"],["北","きた","Xの くに"],["毎","まい","Xにち"],["妹","いもうと","わたしの X"],["万","まん","いちXえん"],["明","あか","Xるい へや"],["鳴","な","とりが Xく"],["毛","け","ねこの X"],
 ["門","もん","がっこうの X"],["夜","よる","Xに ねる"],["野","の","Xはら"],["友","とも","Xだち"],["用","よう","Xじが ある"],["曜","よう","にちXび"],["来","く","ともだちが Xる"],["里","さと","ふるXに かえる"],["理","り","Xか"],["話","はな","ともだちと Xす"]];
+const APP_VER="1.01"; // 更新ごとに 0.01 ずつ上げる
 const GR=[["1ねんせい",G1,true],["2ねんせい",G2,false]];
 const K=G1.concat(G2),INFO={},DEF={};
 GR.forEach(([,g,d])=>g.forEach(a=>{INFO[a[0]]=a;DEF[a[0]]=d}));
@@ -271,8 +275,9 @@ function home(){show("home");const q=build();
       return `<div class="${c}">${k}</div>`}).join("")+"</div>"}).join("")||`<p class="lead">出題する かんじが ありません。せっていで えらんでね。</p>`;
   $("sum").textContent=`おぼえた ${m}／${all}`}
 
-let Q=[],pos=0,cur=null,okN=0,total=0;
-function start(){Q=build();pos=0;okN=0;total=Q.length;if(!Q.length)return;show("quiz");ask()}
+let Q=[],pos=0,cur=null,okN=0,total=0,hist=[];
+const showUndo=()=>{$("undoG").classList.toggle("hide",!hist.length);$("undoD").classList.toggle("hide",!hist.length)};
+function start(){Q=build();pos=0;okN=0;total=Q.length;hist=[];if(!Q.length)return;show("quiz");ask()}
 const esc=t=>t.replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 function ask(){cur=Q[pos];const [k,r,s]=INFO[cur.k],w=cur.m==="w";
   $("pg").style.width=(pos/Q.length*100)+"%";$("pn").textContent=`${pos+1}／${Q.length}`;
@@ -282,12 +287,13 @@ function ask(){cur=Q[pos];const [k,r,s]=INFO[cur.k],w=cur.m==="w";
   $("ask").textContent=w?"あかい ところを かんじで かいてね":"あかい かんじは なんて よむ？";
   $("area").classList.toggle("hide",!w);$("masu").classList.remove("show");$("ghost").textContent="";$("aMain").textContent="";
   $("rev").classList.remove("hide");$("answer").classList.add("hide");
-  clearCv();if(w)speak(s.replace("X",r))}
+  clearCv();showUndo();if(w)speak(s.replace("X",r))}
 function reveal(){const [k,r,s]=INFO[cur.k];$("rev").classList.add("hide");$("answer").classList.remove("hide");
   if(cur.m==="w"){$("ghost").textContent=k;$("masu").classList.add("show");$("aMain").innerHTML=`<div class="big k">${k}</div>`}
   else{$("aMain").innerHTML=`<div class="rd">${r}</div>`;speak(s.replace("X",r))}
   $("answer").scrollIntoView({behavior:"smooth",block:"nearest"})}
 function grade(ok){const id=cur.k+cur.m,t=today();
+  hist.push({id,pos,okN,Q:Q.slice(),c:S.c[id]?{...S.c[id]}:null,set:{...S.set}});
   if(!cur.re){const c=S.c[id]||{lv:0,due:0};
     const IV=S.set.iv==="normal"?IVN:IVS;
     if(ok){c.lv++;c.due=t+IV[Math.min(c.lv-1,IV.length-1)]}else{c.lv=0;c.due=t+1}
@@ -297,7 +303,13 @@ function grade(ok){const id=cur.k+cur.m,t=today();
     if(!ok)Q.splice(Math.min(pos+4,Q.length),0,{...cur,re:1,n:0})}
   if(ok){const h=$("hm");h.classList.remove("on");void h.offsetWidth;h.classList.add("on")}
   pos++;if(pos>=Q.length)finish();else ask()}
-function finish(){show("done");$("dmsg").textContent=`${total}もん中 ${okN}もん いっかいで できたよ`}
+// 押しまちがい用：直前の採点を取り消して、その問題の答え画面にもどる
+function undoGrade(){const h=hist.pop();if(!h)return;
+  if(h.c)S.c[h.id]=h.c;else{delete S.c[h.id];if(col)try{col.doc(docKey(h.id)).delete().catch(()=>{})}catch(e){}}
+  S.set={...h.set,t:Date.now()};Q=h.Q;pos=h.pos;okN=h.okN;
+  if(h.c)save(h.id);save();
+  show("quiz");ask();reveal()}
+function finish(){show("done");showUndo();$("dmsg").textContent=`${total}もん中 ${okN}もん いっかいで できたよ`}
 function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang="ja-JP";u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 
 // 手書き
@@ -368,7 +380,9 @@ $("reset").onclick=()=>confirmBox("これまでの 学習記録を ぜんぶ 消
 $("start").onclick=start;$("rev").onclick=reveal;$("ok").onclick=()=>grade(true);$("ng").onclick=()=>grade(false);
 $("clr").onclick=()=>{strokes=[];redraw()};$("undo").onclick=()=>{strokes.pop();redraw()};
 $("say").onclick=()=>{const [k,r,s]=INFO[cur.k];speak(s.replace("X",r))};
+$("undoG").onclick=undoGrade;$("undoD").onclick=undoGrade;
 $("quit").onclick=home;$("back").onclick=home;$("gear").onclick=lock;$("lockBack").onclick=home;$("setDone").onclick=home;
+$("ver").textContent="ver."+APP_VER;
 home();
 
 // Claude上で開いたときだけ、アカウントにも記録を同期（iPad単体ではこの部分は動かず、端末内に保存）
